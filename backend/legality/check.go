@@ -8,10 +8,9 @@
 // cards named …" exemptions), and for commander formats the command zone,
 // partner pairs and color identity.
 //
-// Deck extras (models.IsDeckExtra) are ignored: tokens, emblems, helper cards
-// (counter, art, theme cards, Dungeons), and Planechase planes, Archenemy
-// schemes and Vanguard cards. They are not cards in the deck; the deck keeps
-// them in its Other zone, which Check never counts.
+// Deck extras (tokens, emblems, helper cards, Dungeons, art cards, Jumpstart
+// front cards, planes, schemes and vanguards; see models.IsDeckExtra) are
+// ignored: they travel with a deck rather than being cards in it.
 //
 // Sources: Comprehensive Rules 100.2a, 100.4a, 100.5, 702.124 and 903
 // (effective 2026-11-06); magic.wizards.com/en/formats; oathbreakermtg.org/rules.

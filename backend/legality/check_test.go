@@ -529,8 +529,6 @@ func TestCheck_IgnoresDeckExtras(t *testing.T) {
 			add(poison, models.ZoneMain, 1).
 			add(artCard, models.ZoneMain, 1).
 			add(themeCard, models.ZoneMain, 1).
-			add(plane, models.ZoneMain, 1).
-			add(dungeon, models.ZoneMain, 1).
 			add(emblem, models.ZoneSide, 1).
 			add(plane, models.ZoneMain, 1).
 			add(scheme, models.ZoneMain, 1).
