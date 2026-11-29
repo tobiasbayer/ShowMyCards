@@ -36,6 +36,7 @@ export { useAsyncAction } from './composables/useAsyncAction.svelte';
 export { usePolling } from './composables/usePolling.svelte';
 export { useExpressionValidation } from './composables/useExpressionValidation.svelte';
 export { useRuleCrud } from './composables/useRuleCrud.svelte';
+export { useStorageReorder } from './composables/useStorageReorder.svelte';
 export { usePersistedViewMode } from './composables/usePersistedViewMode.svelte';
 
 // Components
@@ -124,6 +125,7 @@ export {
 	Box,
 	Binder,
 	JobTypeBulkDataImport,
+	JobTypeIncrementalCardSync,
 	JobStatusPending,
 	JobStatusInProgress,
 	JobStatusCompleted,
