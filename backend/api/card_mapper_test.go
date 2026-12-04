@@ -1,8 +1,12 @@
 package api
 
 import (
+	"encoding/json"
+	"slices"
+	"strings"
 	"testing"
 
+	"backend/legality"
 	"backend/models"
 
 	scryfall "github.com/BlueMonday/go-scryfall"
@@ -248,6 +252,84 @@ func TestBuildCardResult_EmptyCard(t *testing.T) {
 	}
 	if result.Name != "" {
 		t.Errorf("expected empty Name, got %q", result.Name)
+	}
+}
+
+func TestBuildCardResult_Legalities(t *testing.T) {
+	t.Run("includes playable formats and omits restricted when false in JSON", func(t *testing.T) {
+		result := BuildCardResult(scryfall.Card{
+			ID:       "sol-ring",
+			Name:     "Sol Ring",
+			TypeLine: "Artifact",
+			Legalities: scryfall.Legalities{
+				Legacy:      scryfall.LegalityBanned,
+				Vintage:     scryfall.LegalityRestricted,
+				Commander:   scryfall.LegalityLegal,
+				Oathbreaker: scryfall.LegalityBanned,
+			},
+		})
+
+		want := []CardLegality{
+			{Format: "vintage", Name: "Vintage", Restricted: true},
+			{Format: "commander", Name: "Commander"},
+		}
+		if !slices.Equal(result.Legalities, want) {
+			t.Fatalf("Legalities: got %+v, want %+v", result.Legalities, want)
+		}
+
+		raw, err := json.Marshal(result)
+		if err != nil {
+			t.Fatalf("json.Marshal: %v", err)
+		}
+		wantJSON := `"legalities":[{"format":"vintage","name":"Vintage","restricted":true},{"format":"commander","name":"Commander"}]`
+		if !strings.Contains(string(raw), wantJSON) {
+			t.Errorf("JSON = %s, want substring %s", raw, wantJSON)
+		}
+	})
+
+	t.Run("serializes real cards not legal anywhere as an empty JSON array", func(t *testing.T) {
+		result := BuildCardResult(scryfall.Card{
+			ID:       "un-card",
+			Name:     "Acorn Card",
+			TypeLine: "Creature — Squirrel",
+		})
+		if result.Legalities == nil || len(result.Legalities) != 0 {
+			t.Fatalf("Legalities: got %#v, want non-nil empty slice", result.Legalities)
+		}
+
+		raw, err := json.Marshal(result)
+		if err != nil {
+			t.Fatalf("json.Marshal: %v", err)
+		}
+		if !strings.Contains(string(raw), `"legalities":[]`) {
+			t.Errorf("JSON = %s, want substring %q", raw, `"legalities":[]`)
+		}
+	})
+
+	t.Run("serializes deck extras as JSON null", func(t *testing.T) {
+		result := BuildCardResult(scryfall.Card{
+			ID:       "token-1",
+			Name:     "Goblin",
+			Layout:   scryfall.LayoutToken,
+			TypeLine: "Token Creature — Goblin",
+		})
+		if result.Legalities != nil {
+			t.Fatalf("Legalities: got %#v, want nil", result.Legalities)
+		}
+
+		raw, err := json.Marshal(result)
+		if err != nil {
+			t.Fatalf("json.Marshal: %v", err)
+		}
+		if !strings.Contains(string(raw), `"legalities":null`) {
+			t.Errorf("JSON = %s, want substring %q", raw, `"legalities":null`)
+		}
+	})
+}
+
+func TestLegalityFormatCountMatchesPackage(t *testing.T) {
+	if got, want := LegalityFormatCount, len(legality.Check(nil, nil)); got != want {
+		t.Errorf("LegalityFormatCount = %d, want %d (update api/constants.go and run make types)", got, want)
 	}
 }
 

@@ -142,4 +142,109 @@ describe('CardPanel', () => {
 		).map((el) => el.textContent?.trim());
 		expect(labels).toEqual(['Zebra Box', 'Middle Binder', 'Alpha Box', 'Unassigned']);
 	});
+
+	it('shows playable formats with restricted highlighted, placed above Your copies', async () => {
+		backend.decks = [inBurn];
+		backend.printings = [
+			card(),
+			card([], {}, { id: 'ring-2', set_name: 'Commander 2021', collector_number: '263' })
+		];
+		const solRing = card(
+			[],
+			{},
+			{
+				id: 'ring-1',
+				name: 'Sol Ring',
+				legalities: [
+					{ format: 'vintage', name: 'Vintage', restricted: true },
+					{ format: 'commander', name: 'Commander' }
+				]
+			}
+		);
+		const screen = await render(CardPanel, { card: solRing, view: cardsView() });
+
+		await expect.element(page.getByRole('heading', { name: 'Legal in' })).toBeInTheDocument();
+		const restricted = page.getByText('Vintage (restricted)', { exact: true });
+		const legal = page.getByText('Commander', { exact: true });
+		await expect.element(restricted).toBeInTheDocument();
+		await expect.element(legal).toBeInTheDocument();
+		expect(restricted.element().className).toContain('badge-warning');
+		expect(legal.element().className).toContain('badge-ghost');
+		expect(legal.element().closest('button, a')).toBeNull();
+
+		await expect.element(page.getByRole('heading', { name: 'In decks' })).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('heading', { name: 'Other printings' }))
+			.toBeInTheDocument();
+		const headings = Array.from(screen.container.querySelectorAll('h3')).map((h) =>
+			h.textContent?.trim()
+		);
+		expect(headings).toEqual(['Legal in', 'Your copies', 'In decks', 'Other printings']);
+	});
+
+	it('shows a quiet note when a real card is not legal in any format', async () => {
+		const acorn = card([], {}, { id: 'acorn-1', name: 'Acorn Card', legalities: [] });
+		await render(CardPanel, { card: acorn, view: cardsView() });
+
+		await expect.element(page.getByRole('heading', { name: 'Legal in' })).toBeInTheDocument();
+		await expect.element(page.getByText('Not legal in any format')).toBeInTheDocument();
+	});
+
+	it('hides the Legal in section for deck extras', async () => {
+		const token = card([], {}, { id: 'token-1', name: 'Goblin', legalities: null });
+		await render(CardPanel, { card: token, view: cardsView() });
+
+		await expect.element(page.getByRole('heading', { name: 'Legal in' })).not.toBeInTheDocument();
+		await expect.element(page.getByText('Not legal in any format')).not.toBeInTheDocument();
+	});
+
+	it('collapses cards unrestrictedly legal in every format into a single All formats pill', async () => {
+		const allNine = [
+			{ format: 'standard', name: 'Standard' },
+			{ format: 'pioneer', name: 'Pioneer' },
+			{ format: 'modern', name: 'Modern' },
+			{ format: 'legacy', name: 'Legacy' },
+			{ format: 'vintage', name: 'Vintage' },
+			{ format: 'pauper', name: 'Pauper' },
+			{ format: 'future', name: 'Future Standard' },
+			{ format: 'commander', name: 'Commander' },
+			{ format: 'oathbreaker', name: 'Oathbreaker' }
+		];
+		const plains = card([], {}, { id: 'plains-1', name: 'Plains', legalities: allNine });
+		await render(CardPanel, { card: plains, view: cardsView() });
+
+		const pill = page.getByText('All formats', { exact: true });
+		await expect.element(pill).toBeInTheDocument();
+		expect(pill.element().className).toContain('badge-ghost');
+		expect(pill.element().getAttribute('title')).toBe(
+			'Standard, Pioneer, Modern, Legacy, Vintage, Pauper, Future Standard, Commander, Oathbreaker'
+		);
+		await expect.element(page.getByText('Standard', { exact: true })).not.toBeInTheDocument();
+	});
+
+	it('keeps individual pills when one of the nine formats is restricted', async () => {
+		const nineWithRestricted = [
+			{ format: 'standard', name: 'Standard' },
+			{ format: 'pioneer', name: 'Pioneer' },
+			{ format: 'modern', name: 'Modern' },
+			{ format: 'legacy', name: 'Legacy' },
+			{ format: 'vintage', name: 'Vintage', restricted: true },
+			{ format: 'pauper', name: 'Pauper' },
+			{ format: 'future', name: 'Future Standard' },
+			{ format: 'commander', name: 'Commander' },
+			{ format: 'oathbreaker', name: 'Oathbreaker' }
+		];
+		const weird = card(
+			[],
+			{},
+			{ id: 'weird-1', name: 'Restricted Standard', legalities: nineWithRestricted }
+		);
+		await render(CardPanel, { card: weird, view: cardsView() });
+
+		await expect.element(page.getByText('All formats', { exact: true })).not.toBeInTheDocument();
+		await expect
+			.element(page.getByText('Vintage (restricted)', { exact: true }))
+			.toBeInTheDocument();
+		await expect.element(page.getByText('Standard', { exact: true })).toBeInTheDocument();
+	});
 });

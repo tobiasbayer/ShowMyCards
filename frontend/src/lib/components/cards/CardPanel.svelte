@@ -1,12 +1,19 @@
 <!--
 	Detail panel: everything the tile leaves out. Copy and deck changes are saved.
-	Sections: header (+prices), oracle text, your copies, in decks, other printings.
+	Sections: header (+prices), oracle text, legal in, your copies, in decks, other printings.
 	Empty sections are hidden.
 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { untrack } from 'svelte';
-	import { currency, decksApi, getDisplayName, type DeckCardUsage, type InventoryCard } from '#lib';
+	import {
+		currency,
+		decksApi,
+		getDisplayName,
+		LegalityFormatCount,
+		type DeckCardUsage,
+		type InventoryCard
+	} from '#lib';
 	import AddToDeckModal from '#lib/components/AddToDeckModal.svelte';
 	import { getTreatmentPrice } from '#lib/utils/card-prices.ts';
 	import { Minus, Plus, X } from '@lucide/svelte';
@@ -113,6 +120,14 @@
 	const textLang = $derived(card.printed_text ? card.language : 'en');
 	const oracle = $derived(parseOracleText(card.printed_text || card.oracle_text));
 
+	const allFormats = $derived(
+		Boolean(
+			card.legalities &&
+			card.legalities.length === LegalityFormatCount &&
+			card.legalities.every((f) => !f.restricted)
+		)
+	);
+
 	const key = (s: Stack) => `${s.finish}|${s.locationId}`;
 
 	function addToDeck() {
@@ -166,6 +181,35 @@
 					{/each}
 				</div>
 			{/each}
+		</section>
+	{/if}
+{/snippet}
+
+{#snippet legality()}
+	{#if card.legalities}
+		<section>
+			<h3 class="section-title {card.legalities.length > 0 ? 'mb-2' : 'mb-1'}">Legal in</h3>
+			{#if card.legalities.length === 0}
+				<p class="py-1 text-sm text-base-content/60">Not legal in any format</p>
+			{:else if allFormats}
+				<ul class="flex flex-wrap items-center gap-1.5">
+					<li
+						class="badge badge-sm badge-ghost"
+						title={card.legalities.map((f) => f.name).join(', ')}>
+						All formats
+					</li>
+				</ul>
+			{:else}
+				<ul class="flex flex-wrap items-center gap-1.5">
+					{#each card.legalities as f (f.format)}
+						{#if f.restricted}
+							<li class="badge badge-sm badge-soft badge-warning">{f.name} (restricted)</li>
+						{:else}
+							<li class="badge badge-sm badge-ghost">{f.name}</li>
+						{/if}
+					{/each}
+				</ul>
+			{/if}
 		</section>
 	{/if}
 {/snippet}
@@ -323,6 +367,7 @@
 	<div class="flex items-start gap-3 px-5 pt-5 pb-3">{@render header()}</div>
 	<div class="flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 pb-8">
 		{@render oracleText()}
+		{@render legality()}
 		{@render copies()}
 		{@render inDecks()}
 		{@render otherPrintings()}

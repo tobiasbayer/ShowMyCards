@@ -70,6 +70,14 @@ export const MaxBatchItems = 500;
  * DefaultJobRetentionDays is the default number of days to retain completed jobs
  */
 export const DefaultJobRetentionDays = 30;
+/**
+ * Legality constants
+ */
+/**
+ * LegalityFormatCount is the number of supported paper formats checked by
+ * backend/legality. Keep in sync with backend/legality/formats.go.
+ */
+export const LegalityFormatCount = 9;
 
 //////////
 // source: dashboard.go
@@ -837,6 +845,15 @@ export interface CardPrices {
 	tix?: string;
 }
 /**
+ * CardLegality is one format in which a card is playable (legal or restricted).
+ * tygo:export
+ */
+export interface CardLegality {
+	format: string; // Scryfall legalities key
+	name: string;
+	restricted?: boolean;
+}
+/**
  * CardResult represents a card in search results
  * tygo:export
  */
@@ -867,6 +884,13 @@ export interface CardResult {
 	promo_types?: string[];
 	edhrec_rank?: number /* int */;
 	prices: CardPrices;
+	/**
+	 * Legalities lists the supported paper formats in which the card is
+	 * playable (legal or restricted), in display order. Nil for deck extras
+	 * (tokens, emblems, art cards, ...) where format legality does not apply;
+	 * an empty slice for real cards not legal in any format.
+	 */
+	legalities: CardLegality[] | null;
 }
 /**
  * CardInventoryData represents inventory information for a card

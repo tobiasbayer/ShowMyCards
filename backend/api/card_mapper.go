@@ -1,6 +1,7 @@
 package api
 
 import (
+	"backend/legality"
 	"backend/models"
 	"backend/utils"
 	"log/slog"
@@ -205,6 +206,21 @@ func cardPrintedName(card scryfall.Card) *string {
 	return &name
 }
 
+// buildCardLegalities maps a card's playable paper formats for API responses.
+// Returns nil for deck extras (tokens, emblems, art cards, ...) and a non-nil
+// empty slice for real cards not legal in any supported format.
+func buildCardLegalities(card scryfall.Card) []CardLegality {
+	playable := legality.ForCard(card)
+	if playable == nil {
+		return nil
+	}
+	res := make([]CardLegality, len(playable))
+	for i, f := range playable {
+		res[i] = CardLegality(f)
+	}
+	return res
+}
+
 // BuildCardResult creates a CardResult from a Scryfall card, extracting all
 // display fields and converting enum types to strings.
 func BuildCardResult(card scryfall.Card) CardResult {
@@ -226,5 +242,6 @@ func BuildCardResult(card scryfall.Card) CardResult {
 		EDHRECRank:      card.EDHRECRank,
 		Prices:          BuildCardPrices(card.Prices),
 		ImageURI:        utils.ExtractCardImageURI(card),
+		Legalities:      buildCardLegalities(card),
 	}
 }

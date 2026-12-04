@@ -46,6 +46,14 @@ export function card(
 		color_identity: ['R'],
 		finishes: ['nonfoil', 'foil'],
 		prices: { usd: '1.50' },
+		legalities: [
+			{ format: 'modern', name: 'Modern' },
+			{ format: 'legacy', name: 'Legacy' },
+			{ format: 'vintage', name: 'Vintage' },
+			{ format: 'pauper', name: 'Pauper' },
+			{ format: 'commander', name: 'Commander' },
+			{ format: 'oathbreaker', name: 'Oathbreaker' }
+		],
 		inventory: { this_printing: rows, other_printings: [], total_quantity: 0 },
 		deck: { owned: 0, decked: 0, free: 0, ...deck },
 		...overrides

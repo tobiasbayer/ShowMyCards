@@ -132,6 +132,7 @@ export { ZoneMain, ZoneSide, ZoneCommand, ZoneMaybe } from './types/models';
 // Re-export runtime-accurate API types
 export type {
 	SearchResponse,
+	CardLegality,
 	CardResult,
 	CardPrices,
 	EnhancedCardResult,
@@ -172,6 +173,7 @@ export type {
 	AllocationConflict,
 	ConflictDeck
 } from './types/api';
+export { LegalityFormatCount } from './types/api';
 
 // Re-export local card-resolution API types
 export type { ResolveItem, ResolveResult, ResolveResponse } from './types/api';

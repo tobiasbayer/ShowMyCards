@@ -68,6 +68,14 @@ type CardPrices struct {
 	Tix       string `json:"tix,omitempty"`
 }
 
+// CardLegality is one format in which a card is playable (legal or restricted).
+// tygo:export
+type CardLegality struct {
+	Format     string `json:"format"` // Scryfall legalities key
+	Name       string `json:"name"`
+	Restricted bool   `json:"restricted,omitempty"`
+}
+
 // CardResult represents a card in search results
 // tygo:export
 type CardResult struct {
@@ -93,6 +101,11 @@ type CardResult struct {
 	PromoTypes      []string   `json:"promo_types,omitempty"`
 	EDHRECRank      *int       `json:"edhrec_rank,omitempty"`
 	Prices          CardPrices `json:"prices"`
+	// Legalities lists the supported paper formats in which the card is
+	// playable (legal or restricted), in display order. Nil for deck extras
+	// (tokens, emblems, art cards, ...) where format legality does not apply;
+	// an empty slice for real cards not legal in any format.
+	Legalities []CardLegality `json:"legalities" tstype:"CardLegality[] | null"`
 }
 
 // CardInventoryData represents inventory information for a card
