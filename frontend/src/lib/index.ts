@@ -76,6 +76,7 @@ export { default as StorageLocationDropdown } from './components/StorageLocation
 export { default as ResortModal } from './components/ResortModal.svelte';
 export { default as SetCombobox } from './components/SetCombobox.svelte';
 export { default as CardImage } from './components/CardImage.svelte';
+export { default as CardPreview } from './components/CardPreview.svelte';
 export { default as TreatmentBadge } from './components/TreatmentBadge.svelte';
 // Banners is the layout-level banner host. The presentational Banner.svelte is
 // not re-exported: its name would collide with the Banner type below, and only
@@ -179,7 +180,18 @@ export { LegalityFormatCount } from './types/api';
 export type { ResolveItem, ResolveResult, ResolveResponse } from './types/api';
 
 // Re-export scheduler and dashboard types from API
-export type { ScheduledTaskInfo, DashboardStats } from './types/api';
+export type {
+	ScheduledTaskInfo,
+	DashboardStats,
+	DashboardSummary,
+	DashboardAttention,
+	DashboardDeckItem,
+	DashboardListItem,
+	DashboardTopCard,
+	DashboardTaskHealth,
+	DashboardHealth,
+	DashboardResponse
+} from './types/api';
 
 // Re-export data import/export types
 export type { ExportData, ImportResponse } from './types/api';

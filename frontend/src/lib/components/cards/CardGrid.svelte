@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 	import { navigating } from '$app/state';
+	import { Notification } from '#lib';
 	import CardTile from './CardTile.svelte';
 	import type { CardsView } from './view.svelte';
 
@@ -54,28 +55,40 @@
 			Scryfall syntax works, e.g. <code>t:dragon c:r</code>
 		</p>
 	</div>
-{:else if view.cards.length === 0}
-	<p class="py-24 text-center text-sm text-base-content/60">No cards match</p>
 {:else}
-	<!-- 16.5rem min width gives 4 columns at 1440px with the sidebar collapsed or expanded. -->
-	<div
-		class="grid grid-cols-2 gap-x-4 gap-y-6 transition-opacity sm:grid-cols-[repeat(auto-fill,minmax(16.5rem,1fr))]
-			{navigating.to ? 'opacity-50' : ''}">
-		{#each view.cards as card (card.id)}
-			<CardTile {card} {view} />
-		{/each}
-	</div>
-	<div bind:this={sentinel} class="flex h-16 items-center justify-center">
-		{#if view.loadMoreError}
-			<p class="text-sm text-base-content/70" role="alert">
-				{view.loadMoreError}
-				<button type="button" class="link link-hover" onclick={() => view.retryLoadMore()}>
-					Retry
-				</button>
-			</p>
-		{:else if view.loadingMore}
-			<span class="loading loading-dots loading-sm opacity-60" aria-label="Loading more cards"
-			></span>
-		{/if}
-	</div>
+	{#if view.warnings.length > 0}
+		<!-- Scryfall ignored part of the query (e.g. an impossible c:wc). -->
+		<Notification type="warning">
+			<ul>
+				{#each view.warnings as warning (warning)}
+					<li>{warning}</li>
+				{/each}
+			</ul>
+		</Notification>
+	{/if}
+	{#if view.cards.length === 0}
+		<p class="py-24 text-center text-sm text-base-content/60">No cards match</p>
+	{:else}
+		<!-- 16.5rem min width gives 4 columns at 1440px with the sidebar collapsed or expanded. -->
+		<div
+			class="grid grid-cols-2 gap-x-4 gap-y-6 transition-opacity sm:grid-cols-[repeat(auto-fill,minmax(16.5rem,1fr))]
+				{navigating.to ? 'opacity-50' : ''}">
+			{#each view.cards as card (card.id)}
+				<CardTile {card} {view} />
+			{/each}
+		</div>
+		<div bind:this={sentinel} class="flex h-16 items-center justify-center">
+			{#if view.loadMoreError}
+				<p class="text-sm text-base-content/70" role="alert">
+					{view.loadMoreError}
+					<button type="button" class="link link-hover" onclick={() => view.retryLoadMore()}>
+						Retry
+					</button>
+				</p>
+			{:else if view.loadingMore}
+				<span class="loading loading-dots loading-sm opacity-60" aria-label="Loading more cards"
+				></span>
+			{/if}
+		</div>
+	{/if}
 {/if}

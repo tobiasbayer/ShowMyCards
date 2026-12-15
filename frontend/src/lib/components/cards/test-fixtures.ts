@@ -79,7 +79,7 @@ export function cardsView(
 			language: null,
 			sort: null,
 			collection: [],
-			catalog: { cards: [], hasMore: false, total: 0 },
+			catalog: { cards: [], hasMore: false, total: 0, warnings: [] },
 			error: null,
 			queryError: null,
 			...data
@@ -147,7 +147,8 @@ export function fakeBackend(): FakeBackend {
 						data: backend.search,
 						page: 1,
 						total_cards: backend.search.length,
-						has_more: false
+						has_more: false,
+						warnings: []
 					});
 				}
 			}

@@ -25,7 +25,7 @@ describe('SelectionBar', () => {
 		const view = cardsView({
 			source: 'catalog',
 			query: 'bolt',
-			catalog: { cards: [unowned], hasMore: false, total: 1 }
+			catalog: { cards: [unowned], hasMore: false, total: 1, warnings: [] }
 		});
 		view.toggleCheck(unowned);
 		await render(SelectionBar, { view });
@@ -99,7 +99,7 @@ describe('SelectionBar', () => {
 		const view = cardsView({
 			source: 'catalog',
 			query: 'bolt',
-			catalog: { cards: [unowned], hasMore: false, total: 1 }
+			catalog: { cards: [unowned], hasMore: false, total: 1, warnings: [] }
 		});
 		view.toggleCheck(unowned);
 		await render(SelectionBar, { view });

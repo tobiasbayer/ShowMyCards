@@ -139,7 +139,7 @@ describe('/cards load', () => {
 			const data = await run('?source=catalog&sort=usd-desc', fetchMock);
 
 			expect(requested(fetchMock, '/api/search')).toBe(false);
-			expect(data.cards.catalog).toEqual({ cards: [], hasMore: false, total: 0 });
+			expect(data.cards.catalog).toEqual({ cards: [], hasMore: false, total: 0, warnings: [] });
 		});
 
 		it('loads the first page in every language unless one is picked', async () => {
@@ -150,7 +150,12 @@ describe('/cards load', () => {
 			const url = requestTo(fetchMock, '/api/search');
 			expect(url.searchParams.get('q')).toBe('bolt');
 			expect(url.searchParams.get('lang')).toBe('any');
-			expect(data.cards.catalog).toEqual({ cards: [bolt], hasMore: true, total: 120 });
+			expect(data.cards.catalog).toEqual({
+				cards: [bolt],
+				hasMore: true,
+				total: 120,
+				warnings: []
+			});
 		});
 
 		it('passes a picked language and price sort', async () => {
@@ -164,12 +169,29 @@ describe('/cards load', () => {
 		});
 
 		it('treats no match as empty results', async () => {
-			const fetchMock = backend({ catalog: () => json({ details: 'no cards' }, 404) });
+			const fetchMock = backend({
+				catalog: () => json({ data: [], page: 1, total_cards: 0, has_more: false, warnings: [] })
+			});
 
 			const data = await run('?source=catalog&q=xyzzy', fetchMock);
 
 			expect(data.cards.error).toBeNull();
 			expect(data.cards.catalog.cards).toEqual([]);
+			expect(data.cards.catalog.warnings).toEqual([]);
+		});
+
+		it('forwards non-fatal Scryfall warnings alongside search results', async () => {
+			const warning = 'Invalid expression "c:wc" was ignored.';
+			const fetchMock = backend({
+				catalog: () =>
+					json({ data: [bolt], page: 1, total_cards: 1, has_more: false, warnings: [warning] })
+			});
+
+			const data = await run('?source=catalog&q=c:wc', fetchMock);
+
+			expect(data.cards.error).toBeNull();
+			expect(data.cards.catalog.cards).toEqual([bolt]);
+			expect(data.cards.catalog.warnings).toEqual([warning]);
 		});
 
 		it.each([

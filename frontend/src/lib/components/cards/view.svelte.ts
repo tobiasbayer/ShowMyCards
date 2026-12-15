@@ -29,7 +29,7 @@ export interface CardsPageData {
 	sort: PriceSort | null;
 	collection: InventoryCard[];
 	/** `total` is Scryfall's match count for the query, not just the loaded pages. */
-	catalog: { cards: InventoryCard[]; hasMore: boolean; total: number };
+	catalog: { cards: InventoryCard[]; hasMore: boolean; total: number; warnings: string[] };
 	error: string | null;
 	/** A search the backend couldn't run; `code` picks the hint (see QueryErrorResponse). */
 	queryError: QueryError | null;
@@ -65,6 +65,8 @@ export class CardsView {
 	visibleCount = $state(STEP);
 
 	readonly collection: InventoryCard[];
+	/** Scryfall's non-fatal notes about the All cards query (e.g. an ignored clause). */
+	readonly warnings: string[];
 	readonly locations: StorageLocation[];
 
 	constructor(data: CardsPageData, locations: StorageLocation[]) {
@@ -76,6 +78,7 @@ export class CardsView {
 		this.catalog = data.catalog.cards;
 		this.hasMore = data.catalog.hasMore;
 		this.catalogTotal = data.catalog.total;
+		this.warnings = data.catalog.warnings;
 		this.error = data.error;
 		this.queryError = data.queryError;
 		this.locations = locations;

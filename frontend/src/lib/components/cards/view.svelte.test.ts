@@ -31,7 +31,7 @@ describe('CardsView', () => {
 		cardsView({
 			source: 'catalog',
 			query: 'bolt',
-			catalog: { cards: [card()], hasMore: true, total: 200 },
+			catalog: { cards: [card()], hasMore: true, total: 200, warnings: [] },
 			...data
 		});
 

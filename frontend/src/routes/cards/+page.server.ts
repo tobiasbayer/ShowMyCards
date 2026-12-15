@@ -41,7 +41,7 @@ async function loadCards(fetch: typeof globalThis.fetch, url: URL): Promise<Card
 		language,
 		sort,
 		collection: [],
-		catalog: { cards: [], hasMore: false, total: 0 },
+		catalog: { cards: [], hasMore: false, total: 0, warnings: [] },
 		error: null,
 		queryError: null
 	};
@@ -77,7 +77,8 @@ async function loadCards(fetch: typeof globalThis.fetch, url: URL): Promise<Card
 				data.catalog = {
 					cards: result.data ?? [],
 					hasMore: result.has_more,
-					total: result.total_cards
+					total: result.total_cards,
+					warnings: result.warnings ?? []
 				};
 			} else if (response.status === 400) {
 				data.queryError = await readQueryError(response);
