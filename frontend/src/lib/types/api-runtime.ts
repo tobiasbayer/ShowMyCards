@@ -55,7 +55,6 @@ export interface CollectionSearchResponse extends Omit<Generated.CollectionSearc
 
 // Re-export other generated types as-is
 export type {
-	CardLegality,
 	CardResult,
 	CardPrices,
 	EvaluateRequest,
