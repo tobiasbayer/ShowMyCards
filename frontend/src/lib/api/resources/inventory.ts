@@ -57,7 +57,7 @@ export interface PaginatedInventoryResponse {
  *
  * @example
  * ```ts
- * import { inventoryApi } from '#lib/api/index.ts';
+ * import { inventoryApi } from '#lib/api/resources/inventory';
  *
  * // List all inventory items
  * const items = await inventoryApi.list();
