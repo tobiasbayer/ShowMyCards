@@ -7,6 +7,8 @@ import type { SearchResponse } from '#lib';
 export interface SearchParams {
 	q: string;
 	page?: number;
+	/** Per-request language override (`l:` clause), as on the search page. */
+	lang?: string | null;
 }
 
 /**
@@ -16,7 +18,7 @@ export interface SearchParams {
  *
  * @example
  * ```ts
- * import { searchApi } from '#lib/api/index.ts';
+ * import { searchApi } from '#lib/api/resources/search';
  *
  * // Search for cards
  * const results = await searchApi.cards({ q: 'lightning bolt', page: 1 });
@@ -32,6 +34,7 @@ export const searchApi = {
 		const searchParams = new URLSearchParams();
 		searchParams.set('q', params.q);
 		if (params.page) searchParams.set('page', String(params.page));
+		if (params.lang) searchParams.set('lang', params.lang);
 
 		return apiClient.get<SearchResponse>(`/search?${searchParams.toString()}`);
 	}
