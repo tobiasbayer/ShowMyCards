@@ -1,7 +1,8 @@
 import { goto } from '$app/navigation';
+import { page } from '$app/state';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { live } from './live.svelte';
-import { card, cardsView, fakeBackend, json, type FakeBackend } from './test-fixtures';
+import { card, cardsView, fakeBackend, json, row, type FakeBackend } from './test-fixtures';
 
 // The #lib barrel pulls in components that use more of $app/navigation than goto.
 vi.mock('$app/navigation', () => ({
@@ -19,6 +20,7 @@ vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/cards') } 
 let backend: FakeBackend;
 
 beforeEach(() => {
+	page.url = new URL('http://localhost/cards');
 	live.reset();
 	backend = fakeBackend();
 });
@@ -142,6 +144,64 @@ describe('CardsView', () => {
 			history.replaceState(null, '', `${path}?source=collection&location=2`);
 			v.setLocation('all', 't:dragon');
 			expect(goto).toHaveBeenLastCalledWith('/cards?source=collection&q=t%3Adragon', {
+				reset: false
+			});
+		} finally {
+			history.replaceState(null, '', original);
+		}
+	});
+
+	it('selects and opens the matching printing from ?card= in My collection', () => {
+		const first = card([row(1, 1, 1, 'nonfoil', 'bolt-1')], {}, { id: 'bolt-1' });
+		const second = card([row(2, 1, 1, 'nonfoil', 'bolt-2')], {}, { id: 'bolt-2' });
+		page.url = new URL('http://localhost/cards?q=%21%22Lightning+Bolt%22&card=bolt-2');
+
+		const v = cardsView({ collection: [first, second] });
+
+		expect(v.selected?.id).toBe('bolt-2');
+	});
+
+	it('falls back to the first result when ?card= is not an exact match', () => {
+		const returned = card([], {}, { id: 'bolt-newest' });
+		page.url = new URL(
+			'http://localhost/cards?source=catalog&q=%21%22Lightning+Bolt%22&card=bolt-old'
+		);
+
+		const v = view({ catalog: { cards: [returned], hasMore: false, total: 1, warnings: [] } });
+
+		expect(v.selected?.id).toBe('bolt-newest');
+	});
+
+	it('leaves no card selected when ?card= is absent or results are empty', () => {
+		const owned = card([row(1, 1)]);
+		expect(cardsView({ collection: [owned] }).selected).toBeNull();
+
+		page.url = new URL('http://localhost/cards?card=bolt-1');
+		expect(cardsView({ collection: [] }).selected).toBeNull();
+	});
+
+	it('expands visibleCount when the ?card= match is past the initial slice', () => {
+		const cards = Array.from({ length: 65 }, (_, i) =>
+			card([row(i + 1, 1, 1, 'nonfoil', `card-${i}`)], {}, { id: `card-${i}` })
+		);
+		page.url = new URL('http://localhost/cards?card=card-62');
+
+		const v = cardsView({ collection: cards });
+
+		expect(v.selected?.id).toBe('card-62');
+		expect(v.cards.some((c) => c.id === 'card-62')).toBe(true);
+	});
+
+	it('drops ?card= when navigating to a new search or scope', () => {
+		const path = window.location.pathname;
+		const original = `${path}${window.location.search}`;
+		history.replaceState(null, '', `${path}?q=%21%22Lightning+Bolt%22&card=bolt-1`);
+		try {
+			const v = cardsView({ query: '!"Lightning Bolt"' });
+			v.query = 't:dragon';
+			v.navigate('collection');
+
+			expect(goto).toHaveBeenLastCalledWith('/cards?q=t%3Adragon&source=collection', {
 				reset: false
 			});
 		} finally {

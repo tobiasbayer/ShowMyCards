@@ -88,6 +88,18 @@ export class CardsView {
 		const loc = page.url.searchParams.get('location');
 		if (loc === 'unassigned') this.location = 'unassigned';
 		else if (loc && /^\d+$/.test(loc)) this.location = Number(loc);
+
+		const cardId = page.url.searchParams.get('card')?.trim();
+		if (cardId) {
+			const index = this.results.findIndex((c) => c.id === cardId);
+			const match = index >= 0 ? this.results[index] : this.results[0];
+			if (match) {
+				if (this.source === 'collection' && index >= this.visibleCount) {
+					this.visibleCount = index + 1;
+				}
+				this.selected = match;
+			}
+		}
 	}
 
 	/** The language the results are in: the pick, else every language. */
@@ -268,6 +280,7 @@ export class CardsView {
 		sort = this.pickedSort
 	) {
 		const params = this.#params();
+		params.delete('card');
 		params.set('source', source);
 		if (location === 'all') params.delete('location');
 		else if (location !== undefined) params.set('location', String(location));
