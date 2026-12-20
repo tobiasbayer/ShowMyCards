@@ -1,6 +1,7 @@
 package api
 
 import (
+	"backend/cardquery"
 	"backend/models"
 	"backend/scryfall"
 	"backend/services"
@@ -17,14 +18,15 @@ import (
 	"gorm.io/gorm"
 )
 
-var languageClauseRegExp = regexp.MustCompile(`(?i)(^|\s)[-!]?(l|lang):`)
+// languageClauseRegExp matches a typed language clause. `language:` is the
+// local engine's alias (cardquery); the frontend mirrors this pattern in
+// frontend/src/lib/utils/language-clause.ts.
+var languageClauseRegExp = regexp.MustCompile(`(?i)(^|\s)[-!]?(l|lang|language):`)
 
 // cardSource is the part of the Scryfall client the search handler uses.
 type cardSource interface {
 	SearchWithOptions(ctx context.Context, query string, opts scryfall.SearchOptions) (scryfall.SearchResult, error)
 	GetByID(ctx context.Context, id string) (goscryfall.Card, error)
-	Autocomplete(ctx context.Context, query string) ([]string, error)
-	FuzzyName(ctx context.Context, name string) (string, error)
 }
 
 // SearchHandler handles card search endpoints
@@ -46,9 +48,10 @@ func NewSearchHandler(client cardSource, db *gorm.DB, settingsService *services.
 }
 
 // SearchResponse wraps search results with pagination metadata. Each result
-// carries its inventory data and per-Oracle deck availability. Warnings holds
-// Scryfall's non-fatal notes about the query (e.g. an invalid clause it
-// ignored) and is always present, possibly empty.
+// carries its inventory data and deck availability: per card, plus the free
+// copies of each owned printing (`deck.printings`) for the per-printing badge.
+// Warnings holds Scryfall's non-fatal notes about the query (e.g. an invalid
+// clause it ignored) and is always present, possibly empty.
 // tygo:export
 type SearchResponse struct {
 	Data       []InventoryCard `json:"data"`
@@ -69,13 +72,28 @@ type CardPrices struct {
 	Tix       string `json:"tix,omitempty"`
 }
 
+// CardLegality is one format in which a card is playable (legal or restricted).
+// tygo:export
+type CardLegality struct {
+	Format     string `json:"format"` // Scryfall legalities key
+	Name       string `json:"name"`
+	Restricted bool   `json:"restricted,omitempty"`
+}
+
 // CardResult represents a card in search results
 // tygo:export
 type CardResult struct {
-	ID              string     `json:"id"`
-	OracleID        string     `json:"oracle_id"`
-	Name            string     `json:"name"`
-	PrintedName     *string    `json:"printed_name,omitempty"`
+	ID          string  `json:"id"`
+	OracleID    string  `json:"oracle_id"`
+	Name        string  `json:"name"`
+	PrintedName *string `json:"printed_name,omitempty"`
+	// OracleText is the English Oracle text. Multi-face cards join their faces'
+	// text with a "\n//\n" line, in face order.
+	OracleText string `json:"oracle_text,omitempty"`
+	// PrintedText is the text as printed on a non-English card, in its
+	// language, joined across faces like OracleText. Empty for English cards
+	// and when Scryfall has no localized text.
+	PrintedText     string     `json:"printed_text,omitempty"`
 	SetCode         string     `json:"set_code,omitempty"`
 	SetName         string     `json:"set_name,omitempty"`
 	CollectorNumber string     `json:"collector_number,omitempty"`
@@ -87,6 +105,11 @@ type CardResult struct {
 	PromoTypes      []string   `json:"promo_types,omitempty"`
 	EDHRECRank      *int       `json:"edhrec_rank,omitempty"`
 	Prices          CardPrices `json:"prices"`
+	// Legalities lists the supported paper formats in which the card is
+	// playable (legal or restricted), in display order. Nil for deck extras
+	// (tokens, emblems, art cards, ...) where format legality does not apply;
+	// an empty slice for real cards not legal in any format.
+	Legalities []CardLegality `json:"legalities" tstype:"CardLegality[] | null"`
 }
 
 // CardInventoryData represents inventory information for a card
@@ -109,6 +132,15 @@ func (h *SearchHandler) Search(c fiber.Ctx) error {
 	q := c.Query("q")
 	if q == "" {
 		return utils.ReturnError(c, fiber.StatusBadRequest, "query parameter 'q' is required")
+	}
+
+	// finish:, qty and free describe your copies; Scryfall can't answer them.
+	if keyword := cardquery.CollectionOnlyKeyword(q); keyword != "" {
+		return c.Status(fiber.StatusBadRequest).JSON(QueryErrorResponse{
+			Error:   fmt.Sprintf("`%s` only works in your collection", keyword),
+			Code:    "collection_only",
+			Keyword: keyword,
+		})
 	}
 
 	page := fiber.Query[int](c, "page", 1)
@@ -259,7 +291,7 @@ func (h *SearchHandler) inventoryCards(
 	for i := range enhanced {
 		results[i] = InventoryCard{
 			EnhancedCardResult: enhanced[i],
-			Deck:               newDeckAvailability(availability.OracleAvailabilityFor(enhanced[i].OracleID)),
+			Deck:               deckAvailability(availability, enhanced[i].OracleID),
 		}
 	}
 	return results, nil
@@ -313,48 +345,6 @@ func buildOracleInventoryData(cardID string, oracleInventory []models.Inventory)
 		}
 	}
 	return inventoryData
-}
-
-// AutocompleteResponse represents card name autocomplete suggestions
-// tygo:export
-type AutocompleteResponse struct {
-	Suggestions []string `json:"suggestions"`
-}
-
-// Autocomplete returns card name autocomplete suggestions from Scryfall
-func (h *SearchHandler) Autocomplete(c fiber.Ctx) error {
-	query := c.Query("q")
-
-	if query == "" || len(query) < 2 {
-		return c.JSON(AutocompleteResponse{Suggestions: []string{}})
-	}
-
-	result, err := h.client.Autocomplete(c.RequestCtx(), query)
-	if err != nil {
-		slog.Warn("autocomplete failed", "component", "search", "error", err)
-		return c.JSON(AutocompleteResponse{Suggestions: []string{}})
-	}
-
-	// Autocomplete only matches name prefixes, so a typo ("lightnig bolt")
-	// yields nothing. Fall back to Scryfall's typo-tolerant fuzzy name match.
-	if len(result) == 0 {
-		name, err := h.client.FuzzyName(c.RequestCtx(), query)
-		if err != nil || name == "" {
-			// Usually not_found: no match, an ambiguous name, or a query that
-			// isn't a card name at all. No suggestion is the right answer.
-			slog.Debug("fuzzy name lookup found no suggestion", "component", "search", "error", err)
-			return c.JSON(AutocompleteResponse{Suggestions: []string{}})
-		}
-		result = []string{name}
-	}
-
-	// Limit to 5 suggestions
-	suggestions := result
-	if len(suggestions) > 5 {
-		suggestions = suggestions[:5]
-	}
-
-	return c.JSON(AutocompleteResponse{Suggestions: suggestions})
 }
 
 // nonNilStrings returns s, or an empty slice when s is nil, so it encodes as
